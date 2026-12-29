@@ -281,6 +281,11 @@ if [[ "${RUNNER_OS:-}" == "Windows" && $windows_msvc_host_platform -eq 1 ]]; the
     # Callers that need a different Windows target platform should pass an
     # explicit `--platforms=...` flag.
     post_config_bazel_args+=("--host_platform=//:local_windows_msvc")
+    # The fork owner has accepted the Visual Studio terms. Keep this scoped
+    # to GitHub Actions on the fork when selecting the local MSVC host.
+    if [[ "${GITHUB_ACTIONS:-}" == "true" && "${GITHUB_REPOSITORY:-}" == "sweetcornna/qianmo-codex" ]]; then
+      post_config_bazel_args+=("--repo_env=BAZEL_MSVC_RUNTIME_VISUAL_STUDIO_EULA=1")
+    fi
   fi
 fi
 

@@ -37,7 +37,8 @@ jobs:
 
   sdks:
     runs-on: *sdk-runner
-    timeout-minutes: 20
+    # A cold local Bazel build left too little of the 20-minute job for SDK tests.
+    timeout-minutes: ${{ github.repository == 'sweetcornna/qianmo-codex' && 60 || 20 }}
     environment:
       name: bazel
       deployment: false
