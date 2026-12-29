@@ -87,12 +87,22 @@ jobs:
         working-directory: tools/argument-comment-lint
         run: cargo test
         env:
+          # Dylint creates an unlocked driver crate with edition 2018.
+          # Select dependencies compatible with its pinned Rust nightly.
+          CARGO_RESOLVER_INCOMPATIBLE_RUST_VERSIONS: fallback
           RUST_MIN_STACK: "8388608" # 8 MiB
 
   argument_comment_lint_prebuilt:
     name: Argument comment lint - ${{ matrix.name }}
-    runs-on: ${{ matrix.runs_on || matrix.runner }}
-    timeout-minutes: 30
+    # Keep the upstream matrix. The personal fork uses standard hosts and builds Bazel locally.
+    runs-on: &rust-runner >-
+      ${{ github.repository == 'sweetcornna/qianmo-codex'
+          && (matrix.runner == 'macos-15-xlarge' && 'macos-15'
+              || matrix.runner == 'windows-x64' && 'windows-2025'
+              || matrix.runner == 'windows-arm64' && 'windows-11-arm'
+              || matrix.runner)
+          || matrix.runs_on || matrix.runner }}
+    timeout-minutes: ${{ github.repository == 'sweetcornna/qianmo-codex' && matrix.runner == 'ubuntu-24.04' && 60 || 30 }}
     environment:
       name: bazel
       deployment: false
@@ -152,7 +162,7 @@ jobs:
   # --- CI to validate on different os/targets --------------------------------
   lint_build:
     name: Lint/Build — ${{ matrix.runner }} - ${{ matrix.target }}${{ matrix.profile == 'release' && ' (release)' || '' }}
-    runs-on: ${{ matrix.runs_on || matrix.runner }}
+    runs-on: *rust-runner
     timeout-minutes: 30
     defaults:
       run:
@@ -305,7 +315,7 @@ jobs:
       # Install and restore sccache cache
       - name: Install sccache
         if: ${{ env.USE_SCCACHE == 'true' }}
-        uses: taiki-e/install-action@44c6d64aa62cd779e873306675c7a58e86d6d532 # v2.62.49
+        uses: taiki-e/install-action@72c3ce8c13229c05980c8b8d810f42bc12148908 # v2.91.12
         with:
           tool: sccache
           version: 0.7.5
@@ -380,7 +390,7 @@ jobs:
 
       - name: Install cargo-chef
         if: ${{ matrix.profile == 'release' }}
-        uses: taiki-e/install-action@44c6d64aa62cd779e873306675c7a58e86d6d532 # v2.62.49
+        uses: taiki-e/install-action@72c3ce8c13229c05980c8b8d810f42bc12148908 # v2.91.12
         with:
           tool: cargo-chef
           version: 0.1.71
@@ -461,7 +471,7 @@ jobs:
     name: Tests — macos-15-xlarge - aarch64-apple-darwin
     uses: ./.github/workflows/rust-ci-full-nextest-platform.yml
     with:
-      runner: macos-15-xlarge
+      runner: ${{ github.repository == 'sweetcornna/qianmo-codex' && 'macos-15' || 'macos-15-xlarge' }}
       target: aarch64-apple-darwin
       profile: ci-test
       artifact_id: macos-aarch64
@@ -473,7 +483,7 @@ jobs:
     uses: ./.github/workflows/rust-ci-full-nextest-platform.yml
     with:
       runner: ubuntu-24.04
-      runner_group: ${{ github.event.repository.name }}-runners
+      runner_group: &nextest-group ${{ github.repository != 'sweetcornna/qianmo-codex' && format('{0}-runners', github.event.repository.name) || '' }}
       runner_labels: ${{ github.event.repository.name }}-linux-x64
       target: x86_64-unknown-linux-gnu
       profile: ci-test
@@ -487,7 +497,7 @@ jobs:
     uses: ./.github/workflows/rust-ci-full-nextest-platform.yml
     with:
       runner: ubuntu-24.04-arm
-      runner_group: ${{ github.event.repository.name }}-runners
+      runner_group: *nextest-group
       runner_labels: ${{ github.event.repository.name }}-linux-arm64
       target: aarch64-unknown-linux-gnu
       profile: ci-test
@@ -499,8 +509,8 @@ jobs:
     name: Tests — windows-x64 - x86_64-pc-windows-msvc
     uses: ./.github/workflows/rust-ci-full-nextest-platform.yml
     with:
-      runner: windows-x64
-      runner_group: ${{ github.event.repository.name }}-runners
+      runner: ${{ github.repository == 'sweetcornna/qianmo-codex' && 'windows-2025' || 'windows-x64' }}
+      runner_group: *nextest-group
       runner_labels: ${{ github.event.repository.name }}-windows-x64
       target: x86_64-pc-windows-msvc
       profile: ci-test
@@ -512,11 +522,11 @@ jobs:
     name: Tests — windows-arm64 - aarch64-pc-windows-msvc
     uses: ./.github/workflows/rust-ci-full-nextest-platform.yml
     with:
-      runner: windows-arm64
-      runner_group: ${{ github.event.repository.name }}-runners
+      runner: ${{ github.repository == 'sweetcornna/qianmo-codex' && 'windows-11-arm' || 'windows-arm64' }}
+      runner_group: *nextest-group
       runner_labels: ${{ github.event.repository.name }}-windows-arm64
-      archive_runner: windows-x64
-      archive_runner_group: ${{ github.event.repository.name }}-runners
+      archive_runner: ${{ github.repository == 'sweetcornna/qianmo-codex' && 'windows-2025' || 'windows-x64' }}
+      archive_runner_group: *nextest-group
       archive_runner_labels: ${{ github.event.repository.name }}-windows-x64
       target: aarch64-pc-windows-msvc
       profile: ci-test

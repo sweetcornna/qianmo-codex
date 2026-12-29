@@ -155,6 +155,9 @@ jobs:
         working-directory: tools/argument-comment-lint
         run: cargo test
         env:
+          # Dylint creates an unlocked driver crate with edition 2018.
+          # Select dependencies compatible with its pinned Rust nightly.
+          CARGO_RESOLVER_INCOMPATIBLE_RUST_VERSIONS: fallback
           RUST_MIN_STACK: "8388608" # 8 MiB
 
       - name: Check for a clean worktree
@@ -163,8 +166,14 @@ jobs:
 
   argument_comment_lint_prebuilt:
     name: Argument comment lint - ${{ matrix.name }}
-    runs-on: ${{ matrix.runs_on || matrix.runner }}
-    timeout-minutes: ${{ matrix.timeout_minutes }}
+    # Keep the upstream matrix. The personal fork uses standard hosts and builds Bazel locally.
+    runs-on: >-
+      ${{ github.repository == 'sweetcornna/qianmo-codex'
+          && (matrix.runner == 'macos-15-xlarge' && 'macos-15'
+              || matrix.runner == 'windows-x64' && 'windows-2025'
+              || matrix.runner)
+          || matrix.runs_on || matrix.runner }}
+    timeout-minutes: ${{ github.repository == 'sweetcornna/qianmo-codex' && matrix.runner == 'ubuntu-24.04' && 60 || matrix.timeout_minutes }}
     needs: changed
     environment:
       name: bazel
