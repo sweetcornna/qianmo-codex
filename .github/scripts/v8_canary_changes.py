@@ -150,13 +150,15 @@ def parse_args() -> argparse.Namespace:
 
 def main() -> None:
     args = parse_args()
-    if args.force:
-        # workflow_dispatch has no comparison range, and callers use it as a
-        # manual retry path, so it intentionally runs every variant.
+    if args.force or (args.base == "0" * 40 and args.head):
+        # A newly created branch has no prior revision to compare. Like a
+        # manual dispatch, it needs the full matrix, including Windows source.
         canary = True
-        canary_reason = "manual workflow dispatch"
+        canary_reason = (
+            "manual workflow dispatch" if args.force else "initial branch push"
+        )
         windows_source = True
-        windows_source_reason = "manual workflow dispatch"
+        windows_source_reason = canary_reason
     elif not args.base or not args.head:
         raise SystemExit("--base and --head are required unless --force is set")
     else:
