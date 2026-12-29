@@ -87,6 +87,9 @@ jobs:
         working-directory: tools/argument-comment-lint
         run: cargo test
         env:
+          # Dylint creates an unlocked driver crate with edition 2018.
+          # Select dependencies compatible with its pinned Rust nightly.
+          CARGO_RESOLVER_INCOMPATIBLE_RUST_VERSIONS: fallback
           RUST_MIN_STACK: "8388608" # 8 MiB
 
   argument_comment_lint_prebuilt:
