@@ -27,6 +27,25 @@ runs:
       with:
         target: ${{ inputs.target }}
 
+    # In the personal fork, Windows Bazel jobs build the native voice tools
+    # locally. The release workflow already provisions its own inputs.
+    - name: Prepare pinned Windows voice tools for local Bazel
+      if: >-
+        github.repository == 'sweetcornna/qianmo-codex' &&
+        runner.os == 'Windows' &&
+        startsWith(inputs.cache-scope, 'bazel-') &&
+        startsWith(inputs.target, 'x86_64-pc-windows-')
+      shell: pwsh
+      run: |
+        $pin = (Get-Content -Raw .github/scripts/voice-cygwin-snapshot.json | ConvertFrom-Json).archive
+        $snapshot = Join-Path $env:RUNNER_TEMP $pin.name
+        Invoke-WebRequest -Uri "https://github.com/openai/codex/releases/download/$($pin.tag)/$($pin.name)" -OutFile $snapshot
+        # The original installer checks the archive, individual packages and signed metadata.
+        & ./.github/scripts/setup-voice-windows.ps1 -Target x86_64-pc-windows-msvc -SnapshotArchive $snapshot
+        $hostArch = $env:PROCESSOR_ARCHITEW6432 ?? $env:PROCESSOR_ARCHITECTURE
+        "VOICE_WINDOWS_SYSTEM_ROOT=$env:SystemRoot" | Out-File $env:GITHUB_ENV -Encoding utf8 -Append
+        "VOICE_WINDOWS_HOST_ARCH=$hostArch" | Out-File $env:GITHUB_ENV -Encoding utf8 -Append
+
     - name: Compute bazel repository cache key
       id: cache_bazel_repository_key
       shell: bash
